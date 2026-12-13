@@ -1,0 +1,41 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: never
+spring:
+  application:
+    name: slot-booking-backend
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/slotbooking}
+    username: ${DB_USERNAME:slotbooking}
+    password: ${DB_PASSWORD:slotbooking}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+app:
+  jwt:
+    secret: ${JWT_SECRET}
+    expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  bootstrap:
+    manager-email: ${MANAGER_EMAIL:}
+    manager-password: ${MANAGER_PASSWORD:}
+    manager-name: ${MANAGER_NAME:Default Manager}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: slotbooking
+      POSTGRES_USER: ${DB_USERNAME:-slotbooking}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "5432:5432"
+    volumes:
+      - slotbooking_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME:-slotbooking} -d slotbooking"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  backend:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PORT: 8080
+      DATABASE_URL: jdbc:postgresql://db:5432/slotbooking
+      DB_USERNAME: ${DB_USERNAME:-slotbooking}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-3600000}
+      MANAGER_EMAIL: ${MANAGER_EMAIL:?Set MANAGER_EMAIL in .env}
+      MANAGER_PASSWORD: ${MANAGER_PASSWORD:?Set MANAGER_PASSWORD in .env}
+      MANAGER_NAME: ${MANAGER_NAME:-Slot Booking Manager}
+    ports:
+      - "8080:8080"
+volumes:
+  slotbooking_data:
