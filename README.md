@@ -46,6 +46,7 @@ export JWT_SECRET='replace-with-at-least-32-random-characters'
 export MANAGER_EMAIL='manager@example.com'
 export MANAGER_PASSWORD='replace-with-a-strong-password'
 export MANAGER_NAME='Slot Booking Manager'
+export MANAGER_REGISTRATION_CODE='replace-with-a-random-32-byte-secret'
 mvn spring-boot:run
 ```
 
@@ -54,16 +55,19 @@ Flyway creates the schema automatically. Do not set `spring.jpa.hibernate.ddl-au
 ## Authentication and roles
 
 - Public: `POST /api/auth/register`, `POST /api/auth/login`.
-- Registration always creates a `USER`; the client cannot choose `MANAGER`.
+- Registration accepts `role: "USER"` or `role: "MANAGER"`. If the role is omitted, it defaults to `USER` for backward compatibility.
+- USER registration needs no invitation code. MANAGER registration needs a valid `managerInvitationCode` in the request body.
+- A MANAGER registration must include `managerInvitationCode`; the backend validates it against `MANAGER_REGISTRATION_CODE`. The secret is stored only in backend environment configuration and must never be placed in frontend code.
+- The manager invitation code is a shared bearer secret. Share it only with approved managers and rotate it immediately if exposed. For larger deployments, replace it with individually issued, expiring, single-use invitations.
 - A manager account is created on startup only when `MANAGER_EMAIL` and `MANAGER_PASSWORD` are configured. If the email already exists, it is not overwritten.
 - Send `Authorization: Bearer <accessToken>` with protected requests.
-- USER and MANAGER permissions are enforced by the backend. The frontend is intentionally out of scope for this backend deliverable; when added, it should hide/guard manager actions based on the authenticated role, while treating backend authorization as authoritative.
+- USER and MANAGER permissions are enforced by the backend. The frontend should show role-appropriate actions based on the authenticated role, while treating backend authorization as authoritative.
 
 ## API endpoints
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register` | Public | Register a USER |
+| POST | `/api/auth/register` | Public | Register a USER, or a MANAGER with a valid invitation code |
 | POST | `/api/auth/login` | Public | Login and receive JWT |
 | GET | `/api/slots` | USER, MANAGER | List upcoming slots; accepts `availableOnly=true` |
 | POST | `/api/slots` | MANAGER | Create a slot |
@@ -75,13 +79,22 @@ Flyway creates the schema automatically. Do not set `spring.jpa.hibernate.ddl-au
 
 ### Example requests
 
-Register a user:
+Register a USER (the role may also be omitted, in which case it defaults to USER):
 
 ```http
 POST /api/auth/register
 Content-Type: application/json
 
-{"fullName":"Alex User","email":"alex@example.com","password":"StrongPassword123"}
+{"fullName":"Alex User","email":"alex@example.com","password":"StrongPassword123","role":"USER"}
+```
+
+Register a MANAGER (the backend must have `MANAGER_REGISTRATION_CODE` configured, and the request must include the matching invitation code):
+
+```http
+POST /api/auth/register
+Content-Type: application/json
+
+{"fullName":"Alex Manager","email":"manager2@example.com","password":"StrongPassword123","role":"MANAGER","managerInvitationCode":"<manager-invitation-code>"}
 ```
 
 Login:
@@ -130,6 +143,7 @@ The `ex_slots_no_resource_overlap` PostgreSQL exclusion constraint rejects inter
 | `MANAGER_EMAIL` | Yes to bootstrap manager | Initial manager email |
 | `MANAGER_PASSWORD` | Yes to bootstrap manager | Initial manager password |
 | `MANAGER_NAME` | No | Initial manager display name |
+| `MANAGER_REGISTRATION_CODE` | No; required for public MANAGER registration | Backend-only shared invitation secret; leave unset to disable public MANAGER registration |
 | `PORT` | No | HTTP port; default 8080 |
 
 ## Tests and build
@@ -141,7 +155,9 @@ mvn package
 
 ## Deployment (Render example)
 
-The project is container-ready, but this archive has not been deployed and therefore does not yet have a public backend URL. To deploy after pushing the project to your GitHub repository:
+The backend deployment used for the FSD-02 submission is available at `https://slot-booking-system-13sy.onrender.com`. Health check: `https://slot-booking-system-13sy.onrender.com/actuator/health`; Swagger UI: `https://slot-booking-system-13sy.onrender.com/swagger-ui/index.html`.
+
+For a new deployment or redeployment, configure the following environment variables:
 
 1. Create a PostgreSQL database in Render and note its internal host, port, database name, username, and password.
 2. Create a Render Web Service connected to the repository. Select Docker as the runtime; Render will use the included `Dockerfile`.
@@ -153,14 +169,15 @@ The project is container-ready, but this archive has not been deployed and there
    - `MANAGER_EMAIL=<manager-login-email>`
    - `MANAGER_PASSWORD=<strong-manager-password>`
    - `MANAGER_NAME=Slot Booking Manager`
+   - `MANAGER_REGISTRATION_CODE=<random-32-byte-manager-invitation-secret>` (optional; required to enable public MANAGER registration)
    - `PORT=8080`
-4. Deploy. Flyway will initialize the database during application startup. The public API base URL will be the Render service URL; health check: `/actuator/health`; Swagger UI: `/swagger-ui/index.html`.
+4. Deploy. Flyway will initialize the database during application startup.
 
-The Render `SPRING_DATASOURCE_*` variables take precedence over the local `DATABASE_URL` settings in `application.yml`. Never commit production credentials or the `.env` file. A live URL cannot be generated from this source archive alone; deployment requires access to the GitHub repository and hosting account.
+The Render `SPRING_DATASOURCE_*` variables take precedence over the local `DATABASE_URL` settings in `application.yml`. Never commit production credentials, the manager invitation code, or the `.env` file. Keep `MANAGER_REGISTRATION_CODE` only in the backend hosting provider's secret environment configuration.
 
 ## Scope notes
 
-- No frontend is included, per the current instruction.
+- The React frontend is maintained separately at `https://github.com/apexajay-rc/slot-booking-frontend-vercel`.
 - The assignment specifies slot creation and booking but does not define cancellation, recurring slots, multiple managers, or slot deletion; these are not added as assumed requirements.
 - Slot overlap is scoped by the normalized resource name. If the evaluator expects a separately managed resource catalogue or a different resource identity rule, that should be confirmed before extending the data model.
 "# slot-booking-system" 

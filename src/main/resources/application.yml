@@ -30,6 +30,8 @@ app:
     manager-email: ${MANAGER_EMAIL:}
     manager-password: ${MANAGER_PASSWORD:}
     manager-name: ${MANAGER_NAME:Default Manager}
+  registration:
+    manager-code: ${MANAGER_REGISTRATION_CODE:}
 
 management:
   endpoints:

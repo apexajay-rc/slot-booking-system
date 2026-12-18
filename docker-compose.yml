@@ -29,6 +29,7 @@ services:
       MANAGER_EMAIL: ${MANAGER_EMAIL:?Set MANAGER_EMAIL in .env}
       MANAGER_PASSWORD: ${MANAGER_PASSWORD:?Set MANAGER_PASSWORD in .env}
       MANAGER_NAME: ${MANAGER_NAME:-Slot Booking Manager}
+      MANAGER_REGISTRATION_CODE: ${MANAGER_REGISTRATION_CODE:-}
     ports:
       - "8080:8080"
 volumes:
